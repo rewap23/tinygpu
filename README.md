@@ -19,6 +19,8 @@ C[i] = A[i] * B[i]
 ```bash
 # macOS
 brew install icarus-verilog yosys graphviz
+# Linux or Ubuntu
+sudo apt-get update && sudo apt-get install -y iverilog yosys graphviz
  
 git clone https://github.com/rewap23/tinygpu && cd tinygpu
 make all                         # 5 testbenches + 3 kernels x (8 and 7 threads)
