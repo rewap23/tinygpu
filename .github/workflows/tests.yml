@@ -1,0 +1,17 @@
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  simulate: 
+    runs on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@4
+
+      - name: Install Icarus Verilog
+        run: sudo apt-get update && sudo apt-get install iverilog
+
+      - name: Run all Testbenches and Kernels
+        run: make all
+
+        
