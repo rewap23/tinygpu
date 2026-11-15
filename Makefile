@@ -1,13 +1,11 @@
 # tinygpu -- run `make help`
-#
-# SRC=src  runs the same tests against src files.
 
-SRC   ?= src
-N     ?= 8
-KERNEL ?= vecadd
-KERNELS ?= vecadd vecsub vecmul
-BUILD := build/$(SRC)
-IV    := iverilog -g2005 -Wall -I $(SRC)
+SRC      ?= src
+N        ?= 8
+KERNEL   ?= vecadd
+KERNELS  ?= vecadd vecsub vecmul
+BUILD    := build/$(SRC)
+IV       := iverilog -g2005 -Wall -I $(SRC)
 
 # every hardware file, smallest part first
 RTL   := $(SRC)/alu.v $(SRC)/regfile.v $(SRC)/writeback.v $(SRC)/lane.v \
