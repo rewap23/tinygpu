@@ -77,7 +77,7 @@ module core #(
     scheduler #(.WIDTH(WIDTH), .LANES(LANES)) u_sched (
         .clk(clk), .rst(rst),
         .start(start), .num_threads(num_threads),
-        .instr(instr), .op(op),
+        .instr(instr), .op(op), .imm(imm),
         .pc(pc), .ir(ir), .block_idx(block_idx),
         .exec(exec), .idle(idle), .done(done)
     );

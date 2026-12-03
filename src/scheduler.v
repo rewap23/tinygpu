@@ -45,6 +45,7 @@ module scheduler #(
     input  wire [15:0]      instr,
     // from the decoder (the op of the instruction currently in ir)
     input  wire [3:0]       op,
+    input  wire [7:0]       imm,
     // outputs
     output reg  [7:0]       pc,         // address of the next instruction
     output reg  [15:0]      ir,         // instruction register
@@ -110,6 +111,9 @@ module scheduler #(
                             done  <= 1'b1;                  // all blocks done
                             state <= S_IDLE;
                         end
+                    end else if (op == OP_JMP) begin
+                        pc    <= imm;                       // jump to the target
+                        state <= S_FETCH;
                     end else begin
                         pc <= pc + 1'b1;                   // next instruction
                         state <= S_FETCH;
