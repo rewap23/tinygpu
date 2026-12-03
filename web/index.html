@@ -6,21 +6,21 @@
 <title>TinyGPU Visualizer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: a technical explainer for people reading the Verilog
    IDEA a logic analyser clipped onto the chip: block diagram above, probe traces below
    PICTURE the live core (imem, scheduler, decoder, 4 lanes, dmem) lighting up per clock cycle
    COLOUR aluminium ground, black ink, orange pointer; one hue per lane for memory traffic
-   TYPE Geist for text, Geist Mono for bits, registers and addresses
+   TYPE Sora for text, JetBrains Mono for bits, registers and addresses
    LAYOUT laptop: controls bar, then imem | core | dmem, waveform full width; phone: stacked */
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f7f7f8,#1c1e21);--ink:light-dark(#0c0c0d,#eceef0);--mute:light-dark(#5d6168,#9aa0a8);--rule:light-dark(#c9ccd1,#33373c);--acc:#ff4f00;--accs:light-dark(#ffe3d6,#3a1d10);--l0:#ff4f00;--l1:light-dark(#1f5fff,#5b8cff);--l2:light-dark(#00936c,#22c495);--l3:light-dark(#b0860a,#e5b62e);--off:light-dark(#d9dbdf,#2a2d31)}
+:root{color-scheme:light dark;--bg:light-dark(#ace7f0,#162950);--panel:light-dark(#f7f7f8,#1c1e21);--ink:light-dark(#0c0c0d,#eceef0);--mute:light-dark(#5d6168,#9aa0a8);--rule:light-dark(#c9ccd1,#33373c);--acc:#ff4f00;--accs:light-dark(#ffe3d6,#3a1d10);--l0:#ff4f00;--l1:light-dark(#1f5fff,#5b8cff);--l2:light-dark(#00936c,#22c495);--l3:light-dark(#b0860a,#e5b62e);--off:light-dark(#d9dbdf,#2a2d31)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
-.mono,code,pre,input,select,textarea{font-family:"Geist Mono",ui-monospace,Menlo,monospace}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Sora,system-ui,sans-serif;overflow-x:clip}
+.mono,code,pre,input,select,textarea{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
 .band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
 .wrap{max-width:1320px;margin:0 auto}
 h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:600;text-wrap:balance}
@@ -37,15 +37,15 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 button.go{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:92px;font-weight:600}
 input[type=range]{accent-color:var(--acc);width:120px;height:44px}
 .readout{margin-left:auto;display:flex;gap:16px;align-items:baseline;font-variant-numeric:tabular-nums}
-.readout b{font-size:28px;font-weight:600;font-family:"Geist Mono",monospace}
+.readout b{font-size:28px;font-weight:600;font-family:"JetBrains Mono",monospace}
 .readout span{color:var(--mute);font-size:14px;white-space:nowrap}
 .say{margin-top:10px;font-size:16px;min-height:3em;max-width:none}
 .say strong{color:var(--acc)}
 .chip{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr) minmax(0,250px);gap:14px;align-items:stretch}
 .pn{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:12px}
 .pn h3{font-size:14px;margin:0 0 8px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
-.pn h3 small{color:var(--mute);font-weight:400;font-family:"Geist Mono",monospace;font-size:13px}
-.imem ol{list-style:none;margin:0;padding:0;font:13px/1.25 "Geist Mono",monospace}
+.pn h3 small{color:var(--mute);font-weight:400;font-family:"JetBrains Mono",monospace;font-size:13px}
+.imem ol{list-style:none;margin:0;padding:0;font:13px/1.25 "JetBrains Mono",monospace}
 .imem li{display:grid;grid-template-columns:2.2em 3.6em 1fr;gap:4px;padding:4px 6px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .imem li .a,.imem li .h{color:var(--mute)}
 .imem li.pc{background:var(--accs);box-shadow:inset 3px 0 0 var(--acc)}
@@ -54,19 +54,19 @@ input[type=range]{accent-color:var(--acc);width:120px;height:44px}
 .mid{display:grid;gap:14px;grid-template-rows:auto auto 1fr}
 .ctrl{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);gap:14px}
 .fsm{display:flex;gap:6px;margin-bottom:10px}
-.fsm div{flex:1;text-align:center;padding:8px 4px;border-radius:6px;background:var(--off);font:600 13px "Geist Mono",monospace;color:var(--mute)}
+.fsm div{flex:1;text-align:center;padding:8px 4px;border-radius:6px;background:var(--off);font:600 13px "JetBrains Mono",monospace;color:var(--mute)}
 .fsm div.on{background:var(--ink);color:var(--bg)}
 .fsm div.on.e{background:var(--acc);color:#fff}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.5em,1fr));gap:6px;font-size:13px}
 .kv div{color:var(--mute)}
-.kv b{display:block;color:var(--ink);font:600 17px "Geist Mono",monospace}
+.kv b{display:block;color:var(--ink);font:600 17px "JetBrains Mono",monospace}
 .bits{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px;margin:4px 0 6px}
-.bits i{font:500 13px "Geist Mono",monospace;font-style:normal;text-align:center;padding:5px 0;border-radius:3px;background:var(--off)}
+.bits i{font:500 13px "JetBrains Mono",monospace;font-style:normal;text-align:center;padding:5px 0;border-radius:3px;background:var(--off)}
 .bits i.f0{background:color-mix(in srgb,var(--acc) 30%,var(--panel))}
 .bits i.f1{background:color-mix(in srgb,var(--l1) 22%,var(--panel))}
 .bits i.f2{background:color-mix(in srgb,var(--l2) 22%,var(--panel))}
 .bits i.f3{background:color-mix(in srgb,var(--l3) 26%,var(--panel))}
-.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;font:13px "Geist Mono",monospace;text-align:center;color:var(--mute)}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;font:13px "JetBrains Mono",monospace;text-align:center;color:var(--mute)}
 .fields b{display:block;color:var(--ink);font-size:15px}
 .stale{opacity:.45}
 .bus{height:14px;margin:0 8%;border:2px solid var(--rule);border-bottom:0;border-radius:6px 6px 0 0;position:relative}
@@ -77,18 +77,18 @@ input[type=range]{accent-color:var(--acc);width:120px;height:44px}
 .lane.masked{background:repeating-linear-gradient(135deg,var(--panel) 0 8px,var(--off) 8px 10px)}
 .lane h3 .led{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--l2);margin-right:4px;vertical-align:0}
 .lane.masked h3 .led{background:var(--mute)}
-.alu{font:600 15px "Geist Mono",monospace;padding:8px;border-radius:6px;background:var(--off);margin-bottom:8px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alu{font:600 15px "JetBrains Mono",monospace;padding:8px;border-radius:6px;background:var(--off);margin-bottom:8px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .alu.hot{background:var(--ink);color:var(--bg)}
-.rf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;font:13px "Geist Mono",monospace}
+.rf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;font:13px "JetBrains Mono",monospace}
 .rf div{padding:3px 4px;border-radius:4px;background:var(--bg);display:flex;justify-content:space-between;gap:2px;border:1px solid transparent}
 .rf div span{color:var(--mute)}
 .rf div.sp{background:transparent;border:1px dashed var(--rule)}
 .rf div.rd{border-color:var(--ink)}
 .rf div.wr{background:var(--lc);color:#fff;border-color:var(--lc)}
 .rf div.wr span{color:#fff}
-.port{margin-top:8px;font:13px "Geist Mono",monospace;color:var(--mute);min-height:1.4em}
+.port{margin-top:8px;font:13px "JetBrains Mono",monospace;color:var(--mute);min-height:1.4em}
 .port b{color:var(--ink)}
-.dmem .grid{display:grid;grid-template-columns:1.6em repeat(8,minmax(0,1fr));gap:3px;font:13px "Geist Mono",monospace}
+.dmem .grid{display:grid;grid-template-columns:1.6em repeat(8,minmax(0,1fr));gap:3px;font:13px "JetBrains Mono",monospace}
 .dmem .grid > span{color:var(--mute);align-self:center}
 .cell{text-align:center;padding:5px 0;border-radius:4px;background:var(--bg);border:2px solid transparent;font-variant-numeric:tabular-nums}
 .cell.x{color:var(--mute)}
@@ -97,18 +97,18 @@ input[type=range]{accent-color:var(--acc);width:120px;height:44px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:13px;color:var(--mute)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;background:var(--c)}
 .host{margin-top:12px;border-top:1px solid var(--rule);padding-top:10px;font-size:13px}
-.host table{width:100%;border-collapse:collapse;font:13px "Geist Mono",monospace}
+.host table{width:100%;border-collapse:collapse;font:13px "JetBrains Mono",monospace}
 .host td,.host th{padding:3px 2px;text-align:right;border-bottom:1px solid var(--rule)}
-.host th{font-family:Geist,sans-serif;color:var(--mute);font-weight:500}
+.host th{font-family:Sora,sans-serif;color:var(--mute);font-weight:500}
 .ok{color:var(--l2)}.bad{color:var(--acc)}
 .fig{position:relative;min-height:360px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
-svg text{font:13px "Geist Mono",monospace;fill:var(--ink)}
+svg text{font:13px "JetBrains Mono",monospace;fill:var(--ink)}
 .low{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}
 textarea{width:100%;min-height:300px;font-size:14px;line-height:1.45;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:10px;resize:vertical}
 pre{margin:0;max-height:340px;overflow:auto;font-size:13px;line-height:1.5;background:var(--bg);border-radius:8px;padding:10px;white-space:pre}
 pre .cur{background:var(--accs);display:inline-block;min-width:100%}
-.err{color:var(--acc);font:13px "Geist Mono",monospace;min-height:1.3em;margin:6px 0}
+.err{color:var(--acc);font:13px "JetBrains Mono",monospace;min-height:1.3em;margin:6px 0}
 .inputs{display:grid;grid-template-columns:2em repeat(8,minmax(0,1fr));gap:4px;align-items:center;margin:8px 0;font-size:13px}
 .inputs input{width:100%;min-height:36px;font-size:15px;padding:0 2px;text-align:center}
 .note{font-size:14px;color:var(--mute)}
@@ -122,8 +122,8 @@ footer{color:var(--mute);font-size:14px}
 </head>
 <body>
 <header class="band top"><div class="wrap">
-  <h1>TinyGPU, one clock edge at a time</h1>
-  <p class="lede">A cycle-accurate model of the Verilog in <code>src/</code>: one scheduler fetches each 16-bit instruction, one decoder broadcasts it, and four lanes run it on their own data. Step through it, or edit the kernel and inputs and run your own.</p>
+  <h1> Visualization of TinyGPU</h1>
+  <p class="lede">A cycle depection model of the Verilog in <code>src/</code>: one scheduler fetches each 16-bit instruction, one decoder sends it, and four lanes run it on their own data. Go through it step by step, or edit the kernel and inputs and run your own.</p>
 </div></header>
 
 <section class="band ctl" aria-label="Playback"><div class="wrap">

@@ -10,6 +10,8 @@ C[i] = A[i] - B[i]
 C[i] = A[i] * B[i]
 ```
 
+**Visualization:** 
+
 ## Architecture
 
 ![tinygpu architecture](arch.png)
