@@ -1,7 +1,7 @@
 // ============================================================================
 // isa.vh -- the tinygpu instruction set (shared by every module + assembler)
 // ============================================================================
-// The 8 opcodes (NOP, ADD, SUB, MUL, CONST, LDR, STR, RET) 
+// The 9 opcodes (NOP, ADD, SUB, MUL, CONST, LDR, STR, RET, JMP)
 // + the special register numbers r13 to r15
 // 
 // Every instruction is 16 bits:
@@ -12,6 +12,11 @@
 //   +--------+--------+--------+--------+
 //   | opcode |   rd   |      imm8       |     I-type  (CONST)
 //   +--------+--------+-----------------+
+//   | opcode |  0000  |     target      |     J-type  (JMP: pc = target)
+//   +--------+--------+-----------------+
+//
+// JMP is handled entirely by the scheduler (all lanes share one pc); the
+// lanes treat it like NOP: no register or memory write.
 //
 // There are 16 registers per lane (thread). r0..r12 are general purpose.
 // r13..r15 are READ-ONLY "special registers" wired straight from the core,
@@ -28,6 +33,7 @@ localparam [3:0] OP_CONST = 4'h4;  // rd = imm8
 localparam [3:0] OP_LDR   = 4'h5;  // rd = mem[rs]
 localparam [3:0] OP_STR   = 4'h6;  // mem[rs] = rt
 localparam [3:0] OP_RET   = 4'h7;  // this block is finished
+localparam [3:0] OP_JMP   = 4'h8;  // pc = imm8
 
 localparam [3:0] REG_BLOCK_IDX  = 4'd13;
 localparam [3:0] REG_BLOCK_DIM  = 4'd14;

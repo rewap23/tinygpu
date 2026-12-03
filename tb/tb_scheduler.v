@@ -17,18 +17,20 @@ module tb_scheduler;
     // a tiny fake instruction memory (just a lookup on pc)
     reg  [15:0] instr;
     always @(*) case (pc)
-        8'd0:    instr = {OP_ADD, 12'h000};
+        8'd0:    instr = {OP_JMP, 4'h0, 8'd2};
         8'd1:    instr = {OP_ADD, 12'h000};
-        8'd2:    instr = {OP_RET, 12'h000};
+        8'd2:    instr = {OP_ADD, 12'h000};
+        8'd3:    instr = {OP_RET, 12'h000};
         default: instr = {OP_NOP, 12'h000};
     endcase
 
     // the decoder's only job here is to pull op out of ir
     wire [3:0] op = ir[15:12];
+    wire [7:0] imm = ir[7:0];
 
     scheduler #(.WIDTH(8), .LANES(4)) dut (
         .clk(clk), .rst(rst), .start(start), .num_threads(num_threads),
-        .instr(instr), .op(op),
+        .instr(instr), .op(op), .imm(imm),
         .pc(pc), .ir(ir), .block_idx(block_idx),
         .exec(exec), .idle(idle), .done(done)
     );
@@ -43,9 +45,11 @@ module tb_scheduler;
     endcase
 
     integer cycles = 0, errors = 0;
+    reg jump_seen = 0;
     always @(posedge clk) if (!rst) begin
         #1;
         cycles = cycles + 1;
+        if (dut.state == 2'd1 && pc == 8'd2) jump_seen = 1;
         $display("tick %2d: state=%-5s pc=%0d block_idx=%0d ir.op=%0d done=%b",
                  cycles, sname, pc, block_idx, op, done);
     end
@@ -67,6 +71,10 @@ module tb_scheduler;
         end
         if (block_idx != 1) begin
             $display("FAIL expected last block_idx = 1, got %0d", block_idx);
+            errors = errors + 1;
+        end
+        if (!jump_seen) begin
+            $display("FAIL JMP did not set pc to its immediate target");
             errors = errors + 1;
         end
         if (!idle) begin $display("FAIL not idle at end"); errors = errors + 1; end

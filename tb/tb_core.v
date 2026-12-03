@@ -7,7 +7,7 @@
 //   5. read C back and check it                       (cudaMemcpy D->H)
 //
 // Run with +N=<threads> to change the problem size (default 8, max 8).
-// Run with +KERNEL=vecadd|vecmul|vecsub to choose the assembled program.
+// Run with +KERNEL=vecadd|vecmul|vecsub|vecjmp to choose the assembled program.
 // Try +N=7 to watch lane 3 get masked off in the second block.
 // Example: make core N=7 or make core KERNEL=vecsub
 
@@ -90,6 +90,7 @@ module tb_core;
             "vecadd": $readmemh("vecadd.hex", prog);
             "vecmul": $readmemh("vecmul.hex", prog);
             "vecsub": $readmemh("vecsub.hex", prog);
+            "vecjmp": $readmemh("vecjmp.hex", prog);
             default: begin
                 $display("FAIL: unknown kernel %0s", kernel);
                 $finish;
@@ -137,6 +138,7 @@ module tb_core;
                     "vecadd": expected = A[i] + B[i];
                     "vecmul": expected = A[i] * B[i];
                     "vecsub": expected = A[i] - B[i];
+                    "vecjmp": expected = A[i] + B[i];
                 endcase
                 if (got !== expected) begin
                     $display("FAIL C[%0d] = %0d, want %0d", i, got, expected);

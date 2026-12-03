@@ -3,7 +3,7 @@
 SRC      ?= src
 N        ?= 8
 KERNEL   ?= vecadd
-KERNELS  ?= vecadd vecsub vecmul
+KERNELS  ?= vecadd vecsub vecmul vecjmp
 BUILD    := build/$(SRC)
 IV       := iverilog -g2005 -Wall -I $(SRC)
 
@@ -12,6 +12,7 @@ RTL   := $(SRC)/alu.v $(SRC)/regfile.v $(SRC)/writeback.v $(SRC)/lane.v \
          $(SRC)/decoder.v $(SRC)/scheduler.v $(SRC)/thread_mask.v \
          $(SRC)/imem.v $(SRC)/dmem.v $(SRC)/core.v
 
+# make commands 
 .PHONY: help all alu regfile decoder scheduler asm core kernels synth schematic clean
 
 define RUN_SIM
@@ -24,9 +25,9 @@ help:
 	@echo "make decoder    - test decoder.v    (all 65,536 instructions)"
 	@echo "make scheduler  - test scheduler.v  on its own, tick by tick"
 	@echo "make asm        - assemble sw/$(KERNEL).asm -> build/.../$(KERNEL).hex"
-	@echo "make core       - run vecadd; choose KERNEL=vecmul or vecsub"
+	@echo "make core       - run vecadd; choose KERNEL=vecmul, vecsub or vecjmp"
 	@echo "make core KERNEL=vecmul N=8 - run vector multiplication"
-	@echo "make kernels    - run vecadd, vecsub, and vecmul with N=8 and N=7"
+	@echo "make kernels    - run vecadd, vecsub, vecmul, vecjmp with N=8 and N=7"
 	@echo "make synth      - synthesize to gates, print cell counts"
 	@echo "make schematic  - draw the 2-bit ALU as gates"
 	@echo "make all        - every test"
