@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TinyGPU Visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical explainer for people reading the Verilog
+   IDEA a logic analyser clipped onto the chip: block diagram above, probe traces below
+   PICTURE the live core (imem, scheduler, decoder, 4 lanes, dmem) lighting up per clock cycle
+   COLOUR aluminium ground, black ink, orange pointer; one hue per lane for memory traffic
+   TYPE Geist for text, Geist Mono for bits, registers and addresses
+   LAYOUT laptop: controls bar, then imem | core | dmem, waveform full width; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f7f7f8,#1c1e21);--ink:light-dark(#0c0c0d,#eceef0);--mute:light-dark(#5d6168,#9aa0a8);--rule:light-dark(#c9ccd1,#33373c);--acc:#ff4f00;--accs:light-dark(#ffe3d6,#3a1d10);--l0:#ff4f00;--l1:light-dark(#1f5fff,#5b8cff);--l2:light-dark(#00936c,#22c495);--l3:light-dark(#b0860a,#e5b62e);--off:light-dark(#d9dbdf,#2a2d31)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+.mono,code,pre,input,select,textarea{font-family:"Geist Mono",ui-monospace,Menlo,monospace}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+.wrap{max-width:1320px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:600;text-wrap:balance}
+h2{font-size:20px;letter-spacing:-.01em;margin:0 0 10px;font-weight:600}
+p{margin:0 0 10px;max-width:70ch}
+.lede{color:var(--mute);font-size:17px}
+.top{padding-bottom:8px}
+.ctl{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);padding-block:12px;border-bottom:1px solid var(--rule)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bar label{font-size:14px;color:var(--mute);display:flex;gap:6px;align-items:center}
+button,select,input[type=number]{font-size:16px;min-height:44px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:8px;padding:0 12px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,svg:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.go{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:92px;font-weight:600}
+input[type=range]{accent-color:var(--acc);width:120px;height:44px}
+.readout{margin-left:auto;display:flex;gap:16px;align-items:baseline;font-variant-numeric:tabular-nums}
+.readout b{font-size:28px;font-weight:600;font-family:"Geist Mono",monospace}
+.readout span{color:var(--mute);font-size:14px;white-space:nowrap}
+.say{margin-top:10px;font-size:16px;min-height:3em;max-width:none}
+.say strong{color:var(--acc)}
+.chip{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr) minmax(0,250px);gap:14px;align-items:stretch}
+.pn{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:12px}
+.pn h3{font-size:14px;margin:0 0 8px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.pn h3 small{color:var(--mute);font-weight:400;font-family:"Geist Mono",monospace;font-size:13px}
+.imem ol{list-style:none;margin:0;padding:0;font:13px/1.25 "Geist Mono",monospace}
+.imem li{display:grid;grid-template-columns:2.2em 3.6em 1fr;gap:4px;padding:4px 6px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.imem li .a,.imem li .h{color:var(--mute)}
+.imem li.pc{background:var(--accs);box-shadow:inset 3px 0 0 var(--acc)}
+.imem li.pc.ex{background:var(--acc);color:#fff;box-shadow:none}
+.imem li.pc.ex .a,.imem li.pc.ex .h{color:#fff}
+.mid{display:grid;gap:14px;grid-template-rows:auto auto 1fr}
+.ctrl{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);gap:14px}
+.fsm{display:flex;gap:6px;margin-bottom:10px}
+.fsm div{flex:1;text-align:center;padding:8px 4px;border-radius:6px;background:var(--off);font:600 13px "Geist Mono",monospace;color:var(--mute)}
+.fsm div.on{background:var(--ink);color:var(--bg)}
+.fsm div.on.e{background:var(--acc);color:#fff}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.5em,1fr));gap:6px;font-size:13px}
+.kv div{color:var(--mute)}
+.kv b{display:block;color:var(--ink);font:600 17px "Geist Mono",monospace}
+.bits{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px;margin:4px 0 6px}
+.bits i{font:500 13px "Geist Mono",monospace;font-style:normal;text-align:center;padding:5px 0;border-radius:3px;background:var(--off)}
+.bits i.f0{background:color-mix(in srgb,var(--acc) 30%,var(--panel))}
+.bits i.f1{background:color-mix(in srgb,var(--l1) 22%,var(--panel))}
+.bits i.f2{background:color-mix(in srgb,var(--l2) 22%,var(--panel))}
+.bits i.f3{background:color-mix(in srgb,var(--l3) 26%,var(--panel))}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;font:13px "Geist Mono",monospace;text-align:center;color:var(--mute)}
+.fields b{display:block;color:var(--ink);font-size:15px}
+.stale{opacity:.45}
+.bus{height:14px;margin:0 8%;border:2px solid var(--rule);border-bottom:0;border-radius:6px 6px 0 0;position:relative}
+.bus.live{border-color:var(--acc)}
+.bus::after{content:"same op, rd, rs, rt, imm to every lane";position:absolute;left:50%;top:-11px;transform:translateX(-50%);background:var(--bg);padding:0 8px;font-size:13px;color:var(--mute);white-space:nowrap}
+.lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.lane{border-top:4px solid var(--lc)}
+.lane.masked{background:repeating-linear-gradient(135deg,var(--panel) 0 8px,var(--off) 8px 10px)}
+.lane h3 .led{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--l2);margin-right:4px;vertical-align:0}
+.lane.masked h3 .led{background:var(--mute)}
+.alu{font:600 15px "Geist Mono",monospace;padding:8px;border-radius:6px;background:var(--off);margin-bottom:8px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alu.hot{background:var(--ink);color:var(--bg)}
+.rf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;font:13px "Geist Mono",monospace}
+.rf div{padding:3px 4px;border-radius:4px;background:var(--bg);display:flex;justify-content:space-between;gap:2px;border:1px solid transparent}
+.rf div span{color:var(--mute)}
+.rf div.sp{background:transparent;border:1px dashed var(--rule)}
+.rf div.rd{border-color:var(--ink)}
+.rf div.wr{background:var(--lc);color:#fff;border-color:var(--lc)}
+.rf div.wr span{color:#fff}
+.port{margin-top:8px;font:13px "Geist Mono",monospace;color:var(--mute);min-height:1.4em}
+.port b{color:var(--ink)}
+.dmem .grid{display:grid;grid-template-columns:1.6em repeat(8,minmax(0,1fr));gap:3px;font:13px "Geist Mono",monospace}
+.dmem .grid > span{color:var(--mute);align-self:center}
+.cell{text-align:center;padding:5px 0;border-radius:4px;background:var(--bg);border:2px solid transparent;font-variant-numeric:tabular-nums}
+.cell.x{color:var(--mute)}
+.cell.rd{border-color:var(--lc)}
+.cell.wr{background:var(--lc);color:#fff;border-color:var(--lc)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;background:var(--c)}
+.host{margin-top:12px;border-top:1px solid var(--rule);padding-top:10px;font-size:13px}
+.host table{width:100%;border-collapse:collapse;font:13px "Geist Mono",monospace}
+.host td,.host th{padding:3px 2px;text-align:right;border-bottom:1px solid var(--rule)}
+.host th{font-family:Geist,sans-serif;color:var(--mute);font-weight:500}
+.ok{color:var(--l2)}.bad{color:var(--acc)}
+.fig{position:relative;min-height:360px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+svg text{font:13px "Geist Mono",monospace;fill:var(--ink)}
+.low{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}
+textarea{width:100%;min-height:300px;font-size:14px;line-height:1.45;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:10px;resize:vertical}
+pre{margin:0;max-height:340px;overflow:auto;font-size:13px;line-height:1.5;background:var(--bg);border-radius:8px;padding:10px;white-space:pre}
+pre .cur{background:var(--accs);display:inline-block;min-width:100%}
+.err{color:var(--acc);font:13px "Geist Mono",monospace;min-height:1.3em;margin:6px 0}
+.inputs{display:grid;grid-template-columns:2em repeat(8,minmax(0,1fr));gap:4px;align-items:center;margin:8px 0;font-size:13px}
+.inputs input{width:100%;min-height:36px;font-size:15px;padding:0 2px;text-align:center}
+.note{font-size:14px;color:var(--mute)}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:1100px){.chip{grid-template-columns:minmax(0,210px) minmax(0,1fr)}.dmem{grid-column:1/-1}.dmem .wrapd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.host{margin-top:0;border-top:0;padding-top:0}}
+@media(max-width:900px){.lanes{grid-template-columns:repeat(2,minmax(0,1fr))}.low{grid-template-columns:minmax(0,1fr)}.readout{margin-left:0;width:100%}}
+@media(max-width:720px){.chip{grid-template-columns:minmax(0,1fr)}.ctrl{grid-template-columns:minmax(0,1fr)}.dmem .wrapd{grid-template-columns:minmax(0,1fr)}.ctl{position:static}.imem ol{max-height:260px;overflow:auto}}
+@media(max-width:480px){.lanes{grid-template-columns:minmax(0,1fr)}input[type=range]{width:90px}}
+@media(prefers-reduced-motion:no-preference){.cell,.rf div,.alu,.imem li{transition:background-color .18s,border-color .18s}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>TinyGPU, one clock edge at a time</h1>
+  <p class="lede">A cycle-accurate model of the Verilog in <code>src/</code>: one scheduler fetches each 16-bit instruction, one decoder broadcasts it, and four lanes run it on their own data. Step through it, or edit the kernel and inputs and run your own.</p>
+</div></header>
+
+<section class="band ctl" aria-label="Playback"><div class="wrap">
+  <div class="bar">
+    <label for="kern">Kernel <select id="kern"><option>vecadd</option><option>vecsub</option><option>vecmul</option><option>vecjmp</option><option value="custom">custom</option></select></label>
+    <label for="nth">Threads <input id="nth" type="number" min="0" max="8" value="7" style="width:4.2em"></label>
+    <button id="rst" title="Back to cycle 0 (Home)">⟲</button>
+    <button id="back" title="Previous cycle (←)">◀</button>
+    <button id="play" class="go" title="Play / pause (space)">Play</button>
+    <button id="fwd" title="Next cycle (→)">▶</button>
+    <label for="spd">Speed <input id="spd" type="range" min="1" max="20" value="4"></label>
+    <div class="readout"><span>cycle</span><b id="cyc">0</b><span id="tot">of 0</span><span id="ns">t = 0 ns</span></div>
+  </div>
+  <p class="say" id="say" aria-live="polite"></p>
+</div></section>
+
+<main class="band" style="padding-top:14px"><div class="wrap chip">
+  <section class="pn imem" aria-label="Instruction memory">
+    <h3>imem <small id="plen"></small></h3>
+    <ol id="prog"></ol>
+  </section>
+
+  <div class="mid">
+    <div class="ctrl">
+      <section class="pn">
+        <h3>scheduler <small>scheduler.v</small></h3>
+        <div class="fsm" id="fsm"><div>IDLE</div><div>FETCH</div><div>EXEC</div></div>
+        <div class="kv" id="skv"></div>
+      </section>
+      <section class="pn" id="decp">
+        <h3>ir → decoder <small id="irhex"></small></h3>
+        <div class="bits" id="bits"></div>
+        <div class="fields" id="fields"></div>
+      </section>
+    </div>
+    <div class="bus" id="bus" aria-hidden="true"></div>
+    <div class="lanes" id="lanes"></div>
+  </div>
+
+  <section class="pn dmem" aria-label="Data memory">
+    <h3>dmem <small>64 × 8 bit, shared</small></h3>
+    <div class="wrapd">
+      <div>
+        <div class="grid" id="dm"></div>
+        <div class="legend"><span><i style="--c:var(--l0)"></i>lane 0</span><span><i style="--c:var(--l1)"></i>lane 1</span><span><i style="--c:var(--l2)"></i>lane 2</span><span><i style="--c:var(--l3)"></i>lane 3</span><span>outline = read, fill = write</span></div>
+      </div>
+      <div class="host">
+        <h3>host check <small>tb_core.v</small></h3>
+        <table id="chk"></table>
+      </div>
+    </div>
+  </section>
+</div></main>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="pn">
+    <h3>waveform <small>click or drag to scrub · edges every 10 ns</small></h3>
+    <div class="fig" id="wfig"><svg id="wave" tabindex="0" role="img" aria-label="Waveform of scheduler and lane signals"></svg></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap low">
+  <div class="pn">
+    <h3>kernel source <small>assembled in the page, same rules as sw/asm.py</small></h3>
+    <textarea id="src" spellcheck="false" aria-label="Kernel assembly"></textarea>
+    <div class="err" id="err"></div>
+    <div class="inputs" id="inA"></div>
+    <div class="inputs" id="inB"></div>
+    <div class="bar"><button id="run" class="go">Assemble &amp; run</button><button id="rnd">Random A, B</button><button id="dflt">Default A, B</button></div>
+    <p class="note" style="margin-top:8px">A is at 0–7, B at 8–15, C at 16–23 (pre-filled with 0xEE so masked writes show). Registers: r0–r12, <code>%blockIdx</code>, <code>%blockDim</code>, <code>%threadIdx</code>. Up to 32 instructions; runs stop after 1000 cycles like the testbench.</p>
+  </div>
+  <div class="pn">
+    <h3>trace <small>same columns as tb_core's $display</small></h3>
+    <pre id="log"></pre>
+  </div>
+</div></section>
+
+<footer class="band" style="padding-top:0"><div class="wrap">
+  <p>Model of <code>core.v</code> with WIDTH=8, LANES=4, IMEM 32, DMEM 64. Values change just after each rising edge; each column of the waveform is one cycle. FETCH and EXEC take one cycle each, so a 13-instruction kernel takes 26 cycles per block plus one IDLE cycle to see <code>start</code>.</p>
+</div></footer>
+
+<script>
+{
+/* SIM-BEGIN */
+const OPS={NOP:0,ADD:1,SUB:2,MUL:3,CONST:4,LDR:5,STR:6,RET:7,JMP:8};
+const MN=['NOP','ADD','SUB','MUL','CONST','LDR','STR','RET','JMP'];
+const ALIAS={'%blockidx':13,'%blockdim':14,'%threadidx':15};
+function assemble(text){
+  const lines=text.split('\n'),labels={},ins=[];
+  const fail=(n,m)=>{throw new Error('line '+n+': '+m)};
+  lines.forEach((raw,i)=>{const n=i+1;let t=raw.split(';')[0].trim();
+    while(t.includes(':')){const k=t.indexOf(':');const name=t.slice(0,k).trim();t=t.slice(k+1).trim();
+      if(!/^[A-Za-z_]\w*$/.test(name))fail(n,"bad label '"+name+"'");
+      if(name.toLowerCase() in labels)fail(n,"label '"+name+"' defined twice");
+      labels[name.toLowerCase()]=ins.length}
+    if(t)ins.push([n,t])});
+  const reg=(tok,n)=>{if(tok===undefined)fail(n,'missing operand');const t=tok.toLowerCase();if(t in ALIAS)return ALIAS[t];
+    if(/^r\d+$/.test(t)&&+t.slice(1)<=15)return +t.slice(1);fail(n,"bad register '"+tok+"'")};
+  const num=s=>/^0x[0-9a-f]+$/i.test(s)?parseInt(s,16):/^0b[01]+$/i.test(s)?parseInt(s.slice(2),2):/^\d+$/.test(s)?+s:NaN;
+  const enc=(o,d=0,s=0,t=0)=>(o<<12)|(d<<8)|(s<<4)|t;
+  const out=ins.map(([n,t])=>{const [m0,...a]=t.replace(/,/g,' ').split(/\s+/);const m=m0.toUpperCase();
+    if(!(m in OPS))fail(n,"unknown instruction '"+m0+"'");const o=OPS[m];let w;
+    if(m==='ADD'||m==='SUB'||m==='MUL')w=enc(o,reg(a[0],n),reg(a[1],n),reg(a[2],n));
+    else if(m==='JMP'){const k=(a[0]||'').toLowerCase();let tg=k in labels?labels[k]:num(a[0]||'');
+      if(isNaN(tg))fail(n,"unknown label '"+a[0]+"'");if(tg<0||tg>255)fail(n,'jump target '+tg+' out of range');w=(o<<12)|tg}
+    else if(m==='CONST'){const v=num(a[1]||'');if(isNaN(v)||v<0||v>255)fail(n,'immediate '+a[1]+' out of range');w=(o<<12)|(reg(a[0],n)<<8)|v}
+    else if(m==='LDR')w=enc(o,reg(a[0],n),reg(a[1],n));
+    else if(m==='STR')w=enc(o,0,reg(a[0],n),reg(a[1],n));
+    else w=enc(o);
+    return {w,src:t}});
+  if(out.length>32)throw new Error('program has '+out.length+' instructions; imem holds 32');
+  return out;
+}
+// one record per clock cycle: the values settled just before the rising edge
+function simulate(prog,A,B,N,maxCyc=1000){
+  const imem=Array(32).fill(null);prog.forEach((p,i)=>imem[i]=p.w);
+  const mem=Array(64).fill(null);for(let i=0;i<8;i++){mem[i]=A[i]&255;mem[8+i]=B[i]&255;mem[16+i]=0xEE}
+  const regs=[0,1,2,3].map(()=>Array(13).fill(0));
+  const nb=((N&255)+3)>>2;
+  let st=0,pc=0,ir=0,blk=0,done=0,start=1;const rec=[];
+  const m8=v=>v===null?null:v&255, f2=(f,a,b)=>a===null||b===null?null:f(a,b)&255;
+  for(let c=0;c<=maxCyc;c++){
+    const instr=imem[pc&31],op=ir>>12&15,rd=ir>>8&15,rs=ir>>4&15,rt=ir&15,imm=ir&255,exec=st===2;
+    const lanes=[0,1,2,3].map(l=>{const active=blk*4+l<N;
+      const rdr=r=>r===13?blk:r===14?4:r===15?l:regs[l][r];
+      const da=rdr(rs),db=rdr(rt);
+      const y=op===1?f2((a,b)=>a+b,da,db):op===2?f2((a,b)=>a-b,da,db):op===3?f2((a,b)=>a*b,da,db):0;
+      const rdata=da===null?null:mem[da&63];
+      const wsel=op>=1&&op<=3?'alu':op===4?'imm':op===5?'mem':null;
+      const wd=wsel==='imm'?imm:wsel==='mem'?rdata:y;
+      return {active,da,db,y,rdata,wd,wsel,rwe:exec&&!!wsel&&active,mwe:exec&&op===6&&active}});
+    rec.push({c,st,pc,ir,instr,blk,done,start,op,rd,rs,rt,imm,exec,lanes,regs:regs.map(r=>r.slice()),mem:mem.slice()});
+    if(st===0&&!start)break;
+    // ---- rising edge ----
+    lanes.forEach((L,l)=>{if(L.rwe&&rd<13)regs[l][rd]=m8(L.wd)});
+    lanes.forEach(L=>{if(L.mwe&&L.da!==null)mem[L.da&63]=L.db});
+    if(st===0){if(start){pc=0;blk=0;done=0;st=1}start=0}
+    else if(st===1){ir=instr===null?0:instr;st=2}
+    else{if(op===7){if(blk+1<nb){blk++;pc=0;st=1}else{done=1;st=0}}
+      else if(op===8){pc=imm;st=1}else{pc=(pc+1)&255;st=1}}
+  }
+  const last=rec[rec.length-1];
+  return {rec,timeout:!(last.st===0&&last.done),cycles:rec.length-1};
+}
+/* SIM-END */
+
+const KS={
+vecadd:`; vecadd.asm -- C[i] = A[i] + B[i]
+    MUL   r0, %blockIdx, %blockDim   ; r0 = blockIdx * blockDim
+    ADD   r0, r0, %threadIdx         ; r0 = i  (global thread id)
+
+    CONST r1, 0                      ; &A[0]
+    CONST r2, 8                      ; &B[0]
+    CONST r3, 16                     ; &C[0]
+
+    ADD   r4, r1, r0                 ; r4 = &A[i]
+    LDR   r4, r4                     ; r4 = A[i]
+    ADD   r5, r2, r0                 ; r5 = &B[i]
+    LDR   r5, r5                     ; r5 = B[i]
+    ADD   r6, r4, r5                 ; r6 = A[i] + B[i]
+    ADD   r7, r3, r0                 ; r7 = &C[i]
+    STR   r7, r6                     ; C[i] = r6
+    RET
+`,
+vecjmp:`; vecjmp.asm -- C[i] = A[i] + B[i], laid out out of order with JMP
+    MUL   r0, %blockIdx, %blockDim   ; r0 = blockIdx * blockDim
+    ADD   r0, r0, %threadIdx         ; r0 = i  (global thread id)
+    CONST r1, 0                      ; &A[0]
+    CONST r2, 8                      ; &B[0]
+    CONST r3, 16                     ; &C[0]
+    JMP   compute                    ; forward jump
+
+finish:
+    RET
+
+poison:                              ; never executed
+    ADD   r7, r3, r0                 ; r7 = &C[i]
+    CONST r6, 0xAA
+    STR   r7, r6                     ; C[i] = 0xAA  (would fail the test)
+
+compute:
+    ADD   r4, r1, r0                 ; r4 = &A[i]
+    LDR   r4, r4                     ; r4 = A[i]
+    ADD   r5, r2, r0                 ; r5 = &B[i]
+    LDR   r5, r5                     ; r5 = B[i]
+    ADD   r6, r4, r5                 ; r6 = A[i] + B[i]
+    ADD   r7, r3, r0                 ; r7 = &C[i]
+    STR   r7, r6                     ; C[i] = r6
+    JMP   finish                     ; backward jump
+`};
+KS.vecsub=KS.vecadd.replace('vecadd.asm -- C[i] = A[i] + B[i]','vecsub.asm -- C[i] = A[i] - B[i]').replace('ADD   r6, r4, r5                 ; r6 = A[i] + B[i]','SUB   r6, r4, r5                 ; r6 = A[i] - B[i]');
+KS.vecmul=KS.vecadd.replace('vecadd.asm -- C[i] = A[i] + B[i]','vecmul.asm -- C[i] = A[i] * B[i]').replace('ADD   r6, r4, r5                 ; r6 = A[i] + B[i]','MUL   r6, r4, r5                 ; r6 = A[i] * B[i]');
+const DA=[10,20,30,40,50,60,70,80],DB=[1,2,3,4,5,6,7,8];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+const hx=(v,n=4)=>v===null?'x'.repeat(n):v.toString(16).padStart(n,'0');
+const dv=v=>v===null?'x':String(v);
+const RN=r=>r===13?'%blockIdx':r===14?'%blockDim':r===15?'%threadIdx':'r'+r;
+const STN=['IDLE','FETCH','EXEC'];
+const LC=['var(--l0)','var(--l1)','var(--l2)','var(--l3)'];
+let S={prog:[],run:null,i:0,A:DA.slice(),B:DB.slice(),N:7,timer:null};
+
+function dis(w){if(w===null)return 'x';const o=w>>12&15,d=w>>8&15,s=w>>4&15,t=w&15;const m=MN[o]||'???';
+  if(o>=1&&o<=3)return m+' '+RN(d)+', '+RN(s)+', '+RN(t);if(o===4)return 'CONST '+RN(d)+', '+(w&255);
+  if(o===5)return 'LDR '+RN(d)+', '+RN(s);if(o===6)return 'STR '+RN(s)+', '+RN(t);if(o===8)return 'JMP '+(w&255);return m}
+
+function inputs(){
+  const row=(id,arr,name)=>{$(id).innerHTML='<span>'+name+'</span>'+arr.map((v,i)=>'<input type="number" min="0" max="255" id="'+id+i+'" value="'+v+'" aria-label="'+name+'['+i+']">').join('')};
+  row('inA',S.A,'A');row('inB',S.B,'B');
+}
+function readInputs(){for(let i=0;i<8;i++){S.A[i]=Math.max(0,Math.min(255,+$('inA'+i).value|0));S.B[i]=Math.max(0,Math.min(255,+$('inB'+i).value|0))}}
+
+function build(){
+  stop();readInputs();
+  S.N=Math.max(0,Math.min(8,+$('nth').value|0));$('nth').value=S.N;
+  try{S.prog=assemble($('src').value);$('err').textContent=''}catch(e){$('err').textContent=e.message;return}
+  if(!S.prog.length){$('err').textContent='no instructions';return}
+  S.run=simulate(S.prog,S.A,S.B,S.N);
+  if(S.run.timeout)$('err').textContent='no RET reached: stopped after 1000 cycles, as tb_core would time out';
+  $('plen').textContent=S.prog.length+' of 32';
+  $('prog').innerHTML=S.prog.map((p,i)=>'<li id="pi'+i+'"><span class="a">'+i+'</span><span class="h">'+hx(p.w)+'</span><span>'+esc(p.src.replace(/\s+/g,' '))+'</span></li>').join('');
+  logText();S.i=0;drawWave();show();
+}
+
+function logText(){
+  const R=S.run.rec;S.logIdx=[];
+  const lines=['host: loaded '+S.prog.length+' instructions','host: launching with '+S.N+' threads ('+((S.N+3)>>2)+' blocks of 4)'];
+  R.forEach((r,k)=>{if(!r.exec)return;S.logIdx[k]=lines.length;
+    const m=r.lanes.map(L=>L.active?1:0).reverse().join('');
+    lines.push('cyc='+String(r.c).padStart(3)+' blk='+r.blk+' pc='+String(r.pc).padStart(2)+' '+(MN[r.op]||'???').padEnd(5)+' rd=r'+String(r.rd).padEnd(2)+' rs=r'+String(r.rs).padEnd(2)+' rt=r'+String(r.rt).padEnd(2)+' | mask='+m+' | rs val: '+r.lanes.map(L=>dv(L.da).padStart(3)).join(' '))});
+  lines.push(S.run.timeout?'FAIL: timeout':'host: kernel finished in '+S.run.cycles+' cycles');
+  S.logLines=lines;
+}
+
+function expect(i){const k=$('kern').value,a=S.A[i],b=S.B[i];
+  if(k==='vecsub')return (a-b)&255;if(k==='vecmul')return (a*b)&255;if(k==='custom')return null;return (a+b)&255}
+
+function explain(r,nx){
+  const L=r.lanes,act=L.filter(x=>x.active).length,src=S.prog[r.pc]?S.prog[r.pc].src.split(';')[0].trim().replace(/\s+/g,' '):dis(r.instr);
+  const mask=act<4?' Lane'+(4-act>1?'s ':' ')+L.map((x,l)=>x.active?null:l).filter(x=>x!==null).join(', ')+(4-act>1?' are':' is')+' masked (global id ≥ '+S.N+'), so '+(4-act>1?'they compute':'it computes')+' but cannot write.':'';
+  if(r.st===0)return r.done?'<strong>Done.</strong> The last block hit RET, <code>done</code> is high and the host reads C back out of dmem. '+S.run.cycles+' cycles in total.':'<strong>IDLE.</strong> The host has loaded imem and dmem and pulses <code>start</code>. On this edge the scheduler clears pc and blockIdx and moves to FETCH.';
+  if(r.st===1)return '<strong>FETCH.</strong> imem['+r.pc+'] = 0x'+hx(r.instr)+' ('+esc(src)+') is on the read port; the edge latches it into <code>ir</code>. The lanes still see the old ir, but <code>exec</code> is low so nothing is written.';
+  const d=dis(r.ir),o=r.op;let t='<strong>EXEC '+esc(d)+'.</strong> ';
+  if(o>=1&&o<=3)t+='Every lane reads its own '+RN(r.rs)+' and '+RN(r.rt)+', the ALU gives '+L.map(x=>dv(x.y)).join(', ')+', and the edge writes '+RN(r.rd)+'.';
+  else if(o===4)t+='The immediate '+r.imm+' goes through the writeback mux into '+RN(r.rd)+' in every lane.';
+  else if(o===5)t+='Four addresses in the same cycle ('+L.map(x=>dv(x.da)).join(', ')+'), four dmem read ports, four values back: '+L.map(x=>dv(x.rdata)).join(', ')+'.';
+  else if(o===6)t+='Each lane stores '+RN(r.rt)+' at the address in '+RN(r.rs)+': '+L.map(x=>'['+dv(x.da)+']←'+dv(x.db)).join(' ')+'.';
+  else if(o===7)t+=nx&&nx.st===1?'Block '+r.blk+' is finished: blockIdx becomes '+(r.blk+1)+' and pc goes back to 0 to run the same kernel on the next four threads.':'This was the last block, so <code>done</code> goes high and the scheduler returns to IDLE.';
+  else if(o===8)t+='Only the scheduler acts: pc ← '+r.imm+'. All lanes share one pc, so they all jump; to them it is a NOP.';
+  else t+='Nothing to do this cycle.';
+  return t+(o!==7&&o!==8&&o!==0?mask:'');
+}
+
+function show(){
+  const R=S.run.rec,r=R[S.i],nx=R[S.i+1],L=r.lanes;
+  $('cyc').textContent=S.i;$('tot').textContent='of '+(R.length-1);$('ns').textContent='t = '+S.i*10+' ns';
+  $('say').innerHTML=explain(r,nx);
+  [...$('fsm').children].forEach((d,k)=>{d.className=(k===r.st?'on':'')+(k===2?' e':'')});
+  const nbk=(S.N+3)>>2;
+  $('skv').innerHTML=[['pc',r.pc],['blockIdx',r.blk],['blocks',nbk],['exec',+r.exec],['done',r.done]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('');
+  document.querySelectorAll('#prog li').forEach((li,k)=>{li.className=k===r.pc&&r.st!==0?'pc'+(r.st===2?' ex':''):''});
+  const cur=$('pi'+r.pc);if(cur&&S.timer===null&&r.st!==0)cur.scrollIntoView({block:'nearest'});
+  // decoder: ir bits
+  const bitStr=r.ir.toString(2).padStart(16,'0'),o=r.op;
+  const fc=k=>k<4?'f0':(o===4||o===8)?(k<8?'f1':'f2'):k<8?'f1':k<12?'f2':'f3';
+  $('bits').innerHTML=[...bitStr].map((b,k)=>'<i class="'+fc(k)+'">'+b+'</i>').join('');
+  $('irhex').textContent='0x'+hx(r.ir)+'  '+dis(r.ir);
+  $('fields').innerHTML=(o===4||o===8?[['op',MN[o]],['rd',RN(r.rd)],['imm8',r.imm],['','']]:[['op',MN[o]||'???'],['rd',RN(r.rd)],['rs',RN(r.rs)],['rt',RN(r.rt)]]).map(([k,v])=>'<div>'+k+'<b>'+esc(v)+'</b></div>').join('');
+  $('decp').classList.toggle('stale',!r.exec);$('bus').classList.toggle('live',r.exec);
+  // lanes
+  const sym={1:'+',2:'−',3:'×'};
+  $('lanes').innerHTML=L.map((x,l)=>{const gid=r.blk*4+l;let alu='—',hot=r.exec&&o!==0&&o!==7&&o!==8;
+    if(o>=1&&o<=3)alu=dv(x.da)+' '+sym[o]+' '+dv(x.db)+' = '+dv(x.y);
+    else if(o===4)alu=RN(r.rd)+' ← '+r.imm;else if(o===5)alu='mem['+dv(x.da)+'] = '+dv(x.rdata);
+    else if(o===6)alu='mem['+dv(x.da)+'] ← '+dv(x.db);else if(o===7)alu='RET';else if(o===8)alu='JMP (no-op here)';
+    const rf=[];for(let k=0;k<16;k++){const sp=k>=13,v=sp?(k===13?r.blk:k===14?4:l):r.regs[l][k];
+      const reads=r.exec&&((o>=1&&o<=3&&(k===r.rs||k===r.rt))||(o===5&&k===r.rs)||(o===6&&(k===r.rs||k===r.rt)));
+      const wr=x.rwe&&k===r.rd&&k<13;
+      rf.push('<div class="'+(sp?'sp ':'')+(wr?'wr':reads?'rd':'')+'" title="'+RN(k)+'"><span>'+(sp?['bI','bD','tI'][k-13]:'r'+k)+'</span>'+(wr?dv(x.wd):dv(v))+'</div>')}
+    let port='';if(r.exec&&o===5)port='read <b>['+dv(x.da)+']</b> → '+dv(x.rdata);else if(r.exec&&o===6)port=x.mwe?'write <b>['+dv(x.da)+']</b> ← '+dv(x.db):'store blocked by mask';
+    else if(x.rwe)port='writeback: '+x.wsel+' → '+RN(r.rd);
+    return '<section class="pn lane'+(x.active?'':' masked')+'" style="--lc:'+LC[l]+'"><h3><span><span class="led"></span>lane '+l+'</span><small>gid '+gid+(x.active?'':' · off')+'</small></h3><div class="alu'+(hot?' hot':'')+'">'+esc(alu)+'</div><div class="rf">'+rf.join('')+'</div><div class="port">'+port+'</div></section>'}).join('');
+  // dmem
+  const rd={},wr={};if(r.exec&&(o===5||o===6))L.forEach((x,l)=>{if(x.da===null)return;const a=x.da&63;if(o===5)rd[a]=l;else if(x.mwe)wr[a]=l});
+  const memNow=nx?nx.mem:r.mem;let g='';
+  for(let row=0;row<8;row++){g+='<span>'+(['A','B','C'][row]||(row*8))+'</span>';
+    for(let c=0;c<8;c++){const a=row*8+c,w=wr[a],v=w!==undefined?memNow[a]:r.mem[a];
+      g+='<div class="cell'+(v===null?' x':'')+(w!==undefined?' wr':rd[a]!==undefined?' rd':'')+'" style="'+(w!==undefined?'--lc:'+LC[w]:rd[a]!==undefined?'--lc:'+LC[rd[a]]:'')+'" title="mem['+a+']">'+dv(v)+'</div>'}}
+  $('dm').innerHTML=g;
+  // host check against the memory at this cycle
+  let h='<tr><th>i</th><th>A</th><th>B</th><th>C now</th><th>want</th><th></th></tr>';
+  for(let i=0;i<8;i++){const c=r.mem[16+i],e=i<S.N?expect(i):0xEE,fin=S.i===R.length-1;
+    const st=e===null?'':c===e?'<span class="ok">✓</span>':fin?'<span class="bad">✗</span>':'';
+    h+='<tr><td>'+i+'</td><td>'+dv(r.mem[i])+'</td><td>'+dv(r.mem[8+i])+'</td><td>'+(c===0xEE?'EE':dv(c))+'</td><td>'+(e===null?'?':e===0xEE?'EE':e)+'</td><td>'+st+'</td></tr>'}
+  $('chk').innerHTML=h;
+  // trace
+  const li=S.logIdx[S.i];$('log').innerHTML=S.logLines.map((s,k)=>k===li?'<span class="cur">'+esc(s)+'</span>':esc(s)).join('\n');
+  if(li!==undefined&&S.timer===null){const el=$('log').querySelector('.cur');if(el){const p=$('log');p.scrollTop=el.offsetTop-p.clientHeight/2}}
+  drawCursor();
+}
+
+// ---- waveform ----
+const W={L:92,top:6,rh:22};
+function rows(){const rws=[['clk','clk'],['state','st'],['pc','pc'],['ir','ir'],['blockIdx','blk'],['exec','exec']];
+  for(let l=0;l<4;l++)rws.push(['reg_we '+l,'rwe'+l]);for(let l=0;l<4;l++)rws.push(['mem_we '+l,'mwe'+l]);return rws}
+function drawWave(){
+  const s=$('wave'),fig=$('wfig'),R=S.run.rec,rw=rows(),n=R.length;
+  fig.style.minHeight=(W.top+rw.length*W.rh+8)+'px';
+  const Wd=s.clientWidth,cw=(Wd-W.L-6)/n;W.cw=cw;const hi=W.rh-8;
+  let o='';
+  rw.forEach(([name,key],k)=>{const y=W.top+k*W.rh,y0=y+4,y1=y0+hi,ym=(y0+y1)/2;
+    const lc=key.length===4&&/\d/.test(key[3])?LC[+key[3]]:'var(--ink)';
+    o+='<text x="4" y="'+(ym+4)+'" style="fill:var(--mute)">'+name+'</text>';
+    if(key==='clk'){let d='';for(let i=0;i<n;i++){const x=W.L+i*cw;d+=(i?'L':'M')+x+' '+y1+'L'+x+' '+y0+'L'+(x+cw/2)+' '+y0+'L'+(x+cw/2)+' '+y1}
+      o+='<path d="'+d+'L'+(W.L+n*cw)+' '+y1+'" fill="none" stroke="var(--mute)" stroke-width="1.2"/>';return}
+    const val=r=>key==='st'?r.st:key==='pc'?r.pc:key==='ir'?r.ir:key==='blk'?r.blk:key==='exec'?+r.exec:key.startsWith('rwe')?+r.lanes[+key[3]].rwe:+r.lanes[+key[3]].mwe;
+    if(key==='exec'||key.startsWith('rwe')||key.startsWith('mwe')){let d='';
+      for(let i=0;i<n;i++){const v=val(R[i]),x=W.L+i*cw,yy=v?y0:y1;d+=(i?'L':'M')+x+' '+yy+'L'+(x+cw)+' '+yy;
+        if(v)o+='<rect x="'+x+'" y="'+y0+'" width="'+cw+'" height="'+hi+'" fill="'+lc+'" opacity=".22"/>'}
+      o+='<path d="'+d+'" fill="none" stroke="'+lc+'" stroke-width="1.5"/>';return}
+    let i=0;while(i<n){let j=i;const v=val(R[i]);while(j+1<n&&val(R[j+1])===v)j++;
+      const x0=W.L+i*cw,x1=W.L+(j+1)*cw,e=Math.min(3,(x1-x0)/3);
+      const fill=key==='st'&&v===2?'color-mix(in srgb,var(--acc) 25%,transparent)':'none';
+      o+='<path d="M'+x0+' '+ym+'L'+(x0+e)+' '+y0+'L'+(x1-e)+' '+y0+'L'+x1+' '+ym+'L'+(x1-e)+' '+y1+'L'+(x0+e)+' '+y1+'Z" fill="'+fill+'" stroke="var(--ink)" stroke-width="1"/>';
+      const lab=key==='st'?['IDLE','FETCH','EXEC'][v]:key==='ir'?(MN[v>>12]||'?'):String(v);
+      const lab2=key==='st'?['I','F','E'][v]:key==='ir'?(MN[v>>12]||'?')[0]:String(v);
+      const tw=x1-x0-2*e;const t=lab.length*7.8<tw?lab:lab2.length*7.8<tw?lab2:'';
+      if(t)o+='<text x="'+((x0+x1)/2)+'" y="'+(ym+4)+'" text-anchor="middle">'+esc(t)+'</text>';i=j+1}
+  });
+  o+='<rect id="wcur" y="'+(W.top)+'" height="'+(rw.length*W.rh)+'" fill="var(--acc)" opacity=".18"/><line id="wcl" y1="'+W.top+'" y2="'+(W.top+rw.length*W.rh)+'" stroke="var(--acc)" stroke-width="2"/>';
+  s.innerHTML=o;drawCursor();
+}
+function drawCursor(){const c=$('wcur'),l=$('wcl');if(!c||!S.run)return;const x=W.L+S.i*W.cw;
+  c.setAttribute('x',x);c.setAttribute('width',Math.max(W.cw,2));l.setAttribute('x1',x);l.setAttribute('x2',x)}
+const ro=new ResizeObserver(()=>{if(S.run)drawWave()});ro.observe($('wfig'));
+let drag=false;
+const seekX=e=>{const b=$('wave').getBoundingClientRect();const i=Math.floor((e.clientX-b.left-W.L)/W.cw);go(Math.max(0,Math.min(S.run.rec.length-1,i)))};
+$('wave').addEventListener('pointerdown',e=>{drag=true;stop();seekX(e)});
+window.addEventListener('pointermove',e=>{if(drag)seekX(e)});
+window.addEventListener('pointerup',()=>{drag=false});
+
+// ---- playback ----
+function go(i){S.i=Math.max(0,Math.min(S.run.rec.length-1,i));show()}
+function stop(){if(S.timer!==null){clearInterval(S.timer);S.timer=null}$('play').textContent='Play'}
+function play(){if(!S.run)return;if(S.timer!==null){stop();return}
+  if(S.i>=S.run.rec.length-1)go(0);$('play').textContent='Pause';
+  S.timer=setInterval(()=>{if(S.i>=S.run.rec.length-1){stop();show();return}go(S.i+1)},1000/(+$('spd').value))}
+$('play').addEventListener('click',play);
+$('fwd').addEventListener('click',()=>{stop();go(S.i+1)});
+$('back').addEventListener('click',()=>{stop();go(S.i-1)});
+$('rst').addEventListener('click',()=>{stop();go(0)});
+$('spd').addEventListener('input',()=>{if(S.timer!==null){stop();play()}});
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;
+  if(e.key==='ArrowRight'){stop();go(S.i+1);e.preventDefault()}else if(e.key==='ArrowLeft'){stop();go(S.i-1);e.preventDefault()}
+  else if(e.key===' '){play();e.preventDefault()}else if(e.key==='Home'){stop();go(0)}else if(e.key==='End'){stop();go(S.run.rec.length-1)}});
+$('kern').addEventListener('change',()=>{const k=$('kern').value;if(k!=='custom'){$('src').value=KS[k];build()}});
+$('src').addEventListener('input',()=>{$('kern').value='custom'});
+$('nth').addEventListener('change',build);
+$('run').addEventListener('click',build);
+$('rnd').addEventListener('click',()=>{for(let i=0;i<8;i++){S.A[i]=Math.random()*256|0;S.B[i]=Math.random()*256|0}inputs();build()});
+$('dflt').addEventListener('click',()=>{S.A=DA.slice();S.B=DB.slice();inputs();build()});
+
+$('src').value=KS.vecadd;inputs();build();go(15);
+}
+</script>
+</body>
+</html>
