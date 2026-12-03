@@ -1,3 +1,8 @@
 build/
 *.vcd
 *.hex
+
+openroad/run/
+build/
+.DS_Store
+__pycache__/
