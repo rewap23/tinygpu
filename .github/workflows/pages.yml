@@ -1,7 +1,7 @@
 name: pages
 on:
   push: 
-    branchs: [main]
+    branches: [main]
     paths: [web/**]
   workflow_dispatch:
 permissions:
