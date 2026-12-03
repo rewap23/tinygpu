@@ -10,7 +10,7 @@ C[i] = A[i] - B[i]
 C[i] = A[i] * B[i]
 ```
 
-**Visualization:** 
+**[Live visualizer: step through TinyGPU cycle by cycle](https://rewap23.github.io/tinygpu/)**
 
 ## Architecture
 
